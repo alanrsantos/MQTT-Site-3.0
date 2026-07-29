@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Central de Iluminação IoT</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Segoe UI,Arial,sans-serif;
+}
+
+body{
+    background:#eef5fb;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:25px;
+}
+
+.container{
+
+    width:100%;
+    max-width:900px;
+
+    background:white;
+
+    border-radius:18px;
+
+    box-shadow:0 15px 35px rgba(0,0,0,.12);
+
+    padding:30px;
+}
+
+header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    margin-bottom:30px;
+
+    flex-wrap:wrap;
+
+    gap:15px;
+
+}
+
+header h1{
+
+    color:#17344d;
+
+    font-size:30px;
+
+}
+
+header p{
+
+    color:#597086;
+
+    margin-top:5px;
+
+}
+
+.status{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    background:#f5f5f5;
+
+    padding:10px 18px;
+
+    border-radius:40px;
+
+    font-weight:600;
+
+}
+
+.status-dot{
+
+    width:14px;
+
+    height:14px;
+
+    border-radius:50%;
+
+    background:orange;
+
+    transition:.3s;
+
+}
+
+.status.online .status-dot{
+
+    background:#2ecc71;
+
+}
+
+.status.offline .status-dot{
+
+    background:#e74c3c;
+
+}
+
+.topic{
+
+    margin-bottom:35px;
+
+}
+
+.topic label{
+
+    display:block;
+
+    margin-bottom:8px;
+
+    color:#42586d;
+
+    font-size:14px;
+
+}
+
+.topic input{
+
+    width:100%;
+
+    padding:12px 18px;
+
+    border:1px solid #ccd8e2;
+
+    border-radius:12px;
+
+    font-size:15px;
+
+    outline:none;
+
+}
+
+.cards{
+
+    display:grid;
+
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+
+    gap:22px;
+
+}
+
+.card{
+
+    border:1px solid #dde8f0;
+
+    border-radius:16px;
+
+    padding:25px;
+
+    text-align:center;
+
+    transition:.3s;
+
+}
+
+.bar{
+    width:100%;
+    height:22px;
+    background:#dfe6ec;
+    border-radius:12px;
+    overflow:hidden;
+    margin:18px 0;
+}
+
+.bar-fill{
+    width:0%;
+    height:100%;
+    background:#3498db;
+    transition:.2s;
+}
+
+.value{
+    font-size:18px;
+    font-weight:600;
+    color:#29465f;
+}
+
+.percent{
+    color:#6b7b88;
+    margin-top:6px;
+}
+
+.card:hover{
+
+    transform:translateY(-4px);
+
+    box-shadow:0 10px 25px rgba(0,0,0,.08);
+
+}
+
+.card h2{
+
+    font-size:20px;
+
+    margin-bottom:20px;
+
+    color:#29465f;
+
+}
+
+.led{
+
+    width:70px;
+
+    height:70px;
+
+    margin:auto;
+
+    border-radius:50%;
+
+    background:#cfd8dc;
+
+    transition:.35s;
+
+    box-shadow:inset 0 0 10px rgba(0,0,0,.15);
+
+}
+
+.led.on.green{
+
+    background:#2ecc71;
+
+    box-shadow:0 0 25px #2ecc71;
+
+}
+
+.led.on.yellow{
+
+    background:#f1c40f;
+
+    box-shadow:0 0 25px #f1c40f;
+
+}
+
+.led.on.red{
+
+    background:#e74c3c;
+
+    box-shadow:0 0 25px #e74c3c;
+
+}
+
+.state{
+
+    margin:18px 0;
+
+    color:#56697b;
+
+    font-weight:600;
+
+}
+
+.buttons{
+
+    display:flex;
+
+    gap:10px;
+
+}
+
+button{
+
+    flex:1;
+
+    border:none;
+
+    border-radius:10px;
+
+    padding:11px;
+
+    cursor:pointer;
+
+    color:white;
+
+    font-size:15px;
+
+    transition:.25s;
+
+}
+
+button:hover{
+
+    transform:scale(.97);
+
+}
+
+.onBtn{
+
+    background:#2ecc71;
+
+}
+
+.offBtn{
+
+    background:#e74c3c;
+
+}
+
+button:disabled{
+
+    opacity:.45;
+
+    cursor:not-allowed;
+
+}
+
+footer{
+
+    margin-top:30px;
+
+    text-align:center;
+
+    color:#789;
+
+    font-size:13px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+
+<div>
+
+<h1>💡 Central de Iluminação IoT</h1>
+
+<p>Arduino • Python • HiveMQ</p>
+
+</div>
+
+<div class="status offline" id="status">
+
+<div class="status-dot"></div>
+
+<span id="statusText">Conectando...</span>
+
+</div>
+
+</header>
+
+<div class="topic">
+
+<label>Tópico MQTT</label>
+
+<input
+id="topic"
+type="text"
+value="alan_rodrigues_led/arduino">
+
+</div>
+
+<div class="cards">
+
+<!-- LED VERDE -->
+
+<div class="card">
+
+<h2>🟢 LED Verde</h2>
+
+<div
+class="led green"
+id="greenLed">
+</div>
+
+<div
+class="state"
+id="greenState">
+
+Desligado
+
+</div>
+
+<div class="buttons">
+
+<button
+class="onBtn"
+id="greenOn">
+
+Ligar
+
+</button>
+
+<button
+class="offBtn"
+id="greenOff">
+
+Desligar
+
+</button>
+
+</div>
+
+</div>
+
+<!-- LED AMARELO -->
+
+<div class="card">
+
+<h2>🟡 LED Amarelo</h2>
+
+<div
+class="led yellow"
+id="yellowLed">
+</div>
+
+<div
+class="state"
+id="yellowState">
+
+Desligado
+
+</div>
+
+<div class="buttons">
+
+<button
+class="onBtn"
+id="yellowOn">
+
+Ligar
+
+</button>
+
+<button
+class="offBtn"
+id="yellowOff">
+
+Desligar
+
+</button>
+
+</div>
+
+</div>
+
+<!-- LED VERMELHO -->
+
+<div class="card">
+
+<h2>🔴 LED Vermelho</h2>
+
+<div
+class="led red"
+id="redLed">
+</div>
+
+<div
+class="state"
+id="redState">
+
+Desligado
+
+</div>
+
+<div class="buttons">
+
+<button
+class="onBtn"
+id="redOn">
+
+Ligar
+
+</button>
+
+<button
+class="offBtn"
+id="redOff">
+
+Desligar
+
+<div class="card">
+
+<h2>🎚️ Potenciômetro</h2>
+
+<div class="bar">
+
+<div
+class="bar-fill"
+id="potFill">
+</div>
+
+</div>
+
+<div
+class="value"
+id="potValue">
+
+0 / 1023
+
+</div>
+
+<div
+class="percent"
+id="potPercent">
+
+0%
+
+</div>
+
+</div>
+
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<footer>
+
+Comunicação MQTT em tempo real • HiveMQ Broker
+
+</footer>
+
+</div>
+
+<script>
+
+const broker="broker.hivemq.com";
+const port=8884;
+
+let topic=document.getElementById("topic").value.trim();
+
+let client;
+let connected=false;
+
+//==============================
+// ELEMENTOS DA TELA
+//==============================
+
+const status=document.getElementById("status");
+const statusText=document.getElementById("statusText");
+
+const green={
+    led:document.getElementById("greenLed"),
+    text:document.getElementById("greenState"),
+    on:document.getElementById("greenOn"),
+    off:document.getElementById("greenOff")
+};
+
+const yellow={
+    led:document.getElementById("yellowLed"),
+    text:document.getElementById("yellowState"),
+    on:document.getElementById("yellowOn"),
+    off:document.getElementById("yellowOff")
+};
+
+const red={
+    led:document.getElementById("redLed"),
+    text:document.getElementById("redState"),
+    on:document.getElementById("redOn"),
+    off:document.getElementById("redOff")
+};
+
+const pot={
+
+    fill:document.getElementById("potFill"),
+
+    value:document.getElementById("potValue"),
+
+    percent:document.getElementById("potPercent")
+
+};
+
+//==============================
+// HABILITAR BOTÕES
+//==============================
+
+function enableButtons(value){
+
+    document.querySelectorAll("button").forEach(btn=>{
+
+        btn.disabled=!value;
+
+    });
+
+}
+
+//==============================
+// STATUS
+//==============================
+
+function setStatus(mode,text){
+
+    status.className="status "+mode;
+
+    statusText.textContent=text;
+
+}
+
+//==============================
+// ATUALIZA LED
+//==============================
+
+function updateLED(obj,color,state){
+
+    if(state){
+
+        obj.led.className="led "+color+" on";
+
+        obj.text.textContent="Ligado";
+
+    }else{
+
+        obj.led.className="led "+color;
+
+        obj.text.textContent="Desligado";
+
+    }
+
+}
+
+function updatePot(value){
+
+    value=parseInt(value);
+
+    if(isNaN(value))return;
+
+    let porcentagem=(value/1023)*100;
+
+    pot.fill.style.width=porcentagem+"%";
+
+    pot.value.textContent=value+" / 1023";
+
+    pot.percent.textContent=porcentagem.toFixed(1)+"%";
+
+}
+
+//==============================
+// PUBLICAR
+//==============================
+
+function publish(value){
+
+    if(!connected)return;
+
+    let msg=new Paho.MQTT.Message(String(value));
+
+    msg.destinationName=topic;
+
+    client.send(msg);
+
+}
+
+//==============================
+// CONECTAR MQTT
+//==============================
+
+function connect(){
+
+    client=new Paho.MQTT.Client(
+
+        broker,
+
+        Number(port),
+
+        "web_"+Math.random().toString(16).substr(2,8)
+
+    );
+
+    client.onConnectionLost=function(){
+
+        connected=false;
+
+        enableButtons(false);
+
+        setStatus("offline","Reconectando...");
+
+        setTimeout(connect,3000);
+
+    };
+
+    client.onMessageArrived=function(message){
+
+          const payload=message.payloadString.trim();
+
+    const topico=message.destinationName;
+
+    if(topico==="alan_rodrigues_led/potenciometro"){
+
+        updatePot(payload);
+
+        return;
+
+    }
+
+    switch(payload){
+
+        case "1":
+            updateLED(green,"green",true);
+        break;
+
+        case "2":
+            updateLED(green,"green",false);
+        break;
+
+        case "3":
+            updateLED(yellow,"yellow",true);
+        break;
+
+        case "4":
+            updateLED(yellow,"yellow",false);
+        break;
+
+        case "5":
+            updateLED(red,"red",true);
+        break;
+
+        case "6":
+            updateLED(red,"red",false);
+        break;
+
+    }
+
+};
+
+    client.connect({
+
+        useSSL:true,
+
+        timeout:10,
+
+        onSuccess:function(){
+
+            connected=true;
+
+            enableButtons(true);
+
+            setStatus("online","Online");
+
+            topic=document.getElementById("topic").value.trim();
+
+            client.subscribe(topic);
+            client.subscribe("alan_rodrigues_led/potenciometro");
+            console.log("Conectado.");
+
+        },
+
+        onFailure:function(){
+
+            connected=false;
+
+            enableButtons(false);
+
+            setStatus("offline","Falha");
+
+            setTimeout(connect,3000);
+
+        }
+
+    });
+
+}
+
+//==============================
+// ALTERAR TÓPICO
+//==============================
+
+document.getElementById("topic").addEventListener("change",function(){
+
+    if(!connected)return;
+
+    let novo=this.value.trim();
+
+    if(novo==topic)return;
+
+    client.unsubscribe(topic);
+
+    topic=novo;
+
+    client.subscribe(topic);
+    client.subscribe("alan_rodrigues_led/potenciometro");
+
+});
+
+//==============================
+// EVENTOS DOS BOTÕES
+//==============================
+
+green.on.onclick=()=>publish("1");
+green.off.onclick=()=>publish("2");
+
+yellow.on.onclick=()=>publish("3");
+yellow.off.onclick=()=>publish("4");
+
+red.on.onclick=()=>publish("5");
+red.off.onclick=()=>publish("6");
+
+//==============================
+// INICIALIZAÇÃO
+//==============================
+
+enableButtons(false);
+
+updateLED(green,"green",false);
+
+updateLED(yellow,"yellow",false);
+
+updateLED(red,"red",false);
+
+setStatus("offline","Conectando...");
+
+connect();
+
+</script>
+
+</body>
+
+</html>
